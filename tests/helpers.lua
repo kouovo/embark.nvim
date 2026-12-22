@@ -34,6 +34,33 @@ function M.buffer(lines, row, col)
   vim.bo.modified = false
 end
 
+--- A second Neovim with a real input loop: feedkeys() always ends in normal mode.
+--- It has the same runtimepath and runs `init` with `...` bound to the extra arguments.
+---@param init string Lua code
+function M.child(init, ...)
+  local job = vim.fn.jobstart({ vim.v.progpath, "--clean", "--embed", "--headless" }, { rpc = true })
+  local child = {}
+  function child.lua(code, ...)
+    return vim.rpcrequest(job, "nvim_exec_lua", code, { ... })
+  end
+  --- Wait until `code` returns true.
+  function child.wait(what, code, ...)
+    local args = { ... }
+    M.wait(what, function()
+      return child.lua(code, unpack(args)) == true -- a nil arrives as vim.NIL, which is truthy
+    end)
+  end
+  function child.input(keys)
+    vim.rpcrequest(job, "nvim_input", keys)
+  end
+  function child.stop()
+    vim.fn.jobstop(job)
+  end
+  child.lua("vim.o.rtp = ...; vim.o.columns, vim.o.lines = 120, 40", vim.o.rtp)
+  child.lua(init, ...)
+  return child
+end
+
 --- Adapter that records everything. `fake.pick = key` chooses that action in
 --- the next menu; otherwise menus are cancelled.
 function M.fake_adapter()

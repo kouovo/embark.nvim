@@ -1,6 +1,6 @@
 -- Adapter for snacks.nvim: menu, finders and act-in-picker.
 -- Relies on picker internals (see "Compat" comments); checked against snacks.nvim
--- e620d01 (2026-12-08). tests/snacks_spec.lua covers them.
+-- e620d01 (2026-12-08). tests/adapter_spec.lua covers them.
 
 ---@type embark.Adapter
 local adapter = {}
@@ -153,10 +153,82 @@ end
 
 local FILE_SOURCES = { files = true, recent = true, git_files = true, explorer = true }
 
+-- what the items of a source are, and the raw field with their name
+---@type { source: string, kind: embark.ItemKind, name?: fun(raw: table): string? }[] `source` is a Lua pattern
+local KINDS = {
+  { source = "^buffers$", kind = "buffer" },
+  {
+    source = "^git_log",
+    kind = "commit",
+    name = function(raw)
+      return raw.commit
+    end,
+  },
+  {
+    source = "^git_branches$",
+    kind = "branch",
+    name = function(raw)
+      return raw.branch
+    end,
+  },
+  { source = "^git_status$", kind = "git_change" },
+  {
+    source = "^diagnostics",
+    kind = "diagnostic",
+    name = function(raw)
+      return raw.item and raw.item.message
+    end,
+  },
+  {
+    source = "^lsp_.*symbols",
+    kind = "symbol",
+    name = function(raw)
+      return raw.name
+    end,
+  },
+  {
+    source = "^help$",
+    kind = "help",
+    name = function(raw)
+      return raw.tag
+    end,
+  },
+  {
+    source = "^keymaps$",
+    kind = "keymap",
+    name = function(raw)
+      return raw.item and raw.item.lhs
+    end,
+  },
+  { source = "^grep$", kind = "match" },
+  { source = "^grep_word$", kind = "match" },
+  { source = "^grep_buffers$", kind = "match" },
+  { source = "^lines$", kind = "match" },
+}
+
+---@param source? string
+---@param item snacks.picker.Item
+---@return embark.ItemKind? kind, string? name
+local function classify(source, item)
+  for _, k in ipairs(KINDS) do
+    if source and source:match(k.source) then
+      local name = k.name and k.name(item)
+      if k.name and not name then
+        return nil -- e.g. a detached HEAD among the branches
+      end
+      return k.kind, name
+    end
+  end
+end
+
+---@param source? string
 ---@param item snacks.picker.Item
 ---@return embark.Item
-local function normalize(item)
+local function normalize(source, item)
+  local kind, name = classify(source, item)
   return {
+    kind = kind,
+    name = name,
     text = item.text or "",
     path = item.file and Snacks.picker.util.path(item) or nil,
     buf = item.buf,
@@ -170,6 +242,9 @@ adapter.picker = {
   ---@param picker snacks.Picker
   wrap = function(picker)
     local filter = picker:filter()
+    local function to_item(raw)
+      return normalize(picker.opts.source, raw)
+    end
     return {
       raw = picker,
       source = picker.opts.source,
@@ -177,9 +252,9 @@ adapter.picker = {
       cwd = picker:cwd(),
       lists_files = FILE_SOURCES[picker.opts.source] or false,
       collection = picker.opts.embark_collection,
-      normalize = normalize,
+      normalize = to_item,
       selected = function()
-        return vim.tbl_map(normalize, picker:selected({ fallback = true }))
+        return vim.tbl_map(to_item, picker:selected({ fallback = true }))
       end,
       items = function()
         return picker:items()
@@ -223,7 +298,20 @@ adapter.picker = {
 }
 
 adapter.extension = {
-  picker = require("embark.adapters.snacks.sources"),
+  picker = vim.list_extend({
+    {
+      name = "commit_browse",
+      order = 110,
+      match = function(ctx)
+        return ctx.item.kind == "commit"
+      end,
+      acts = function(add, ctx)
+        add("G", "Open commit on GitHub", function()
+          Snacks.gitbrowse({ what = "commit", commit = ctx.item.name, cwd = ctx.picker.cwd })
+        end)
+      end,
+    },
+  }, require("embark.adapters.sources")),
   become = {
     { key = "f", source = "files" },
     { key = "g", source = "grep", live = true },

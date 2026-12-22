@@ -99,6 +99,7 @@
 ---@field finder? embark.Finder
 ---@field picker? embark.PickerAdapter
 ---@field extension? embark.Extension actions shipped with the adapter
+---@field action? any calls act(), in the form the picker's key config takes
 
 ---@class embark.Finder
 ---@field grep? fun(opts: { search?: string, regex?: boolean, cwd?: string, dirs?: string[] })
@@ -122,13 +123,28 @@
 ---@field normalize fun(raw_item: any): embark.Item
 ---@field selected fun(): embark.Item[] marked items, falling back to the current one
 ---@field items fun(): any[] all raw items
----@field run fun(name: string) "open" "split" "vsplit" "tab" "qflist" "qflist_all", or a UI-specific name
+---@field run fun(name: string) "open" "split" "vsplit" "tab" "qflist" "qflist_all" "bufdelete" "git_checkout" "git_branch_del" "git_stage" "git_restore", or a UI-specific name
 ---@field close fun()
 ---@field refresh fun() clear marks and re-run the finder
 ---@field hold fun(): embark.Hooks keep the picker usable while the menu is up
 ---@field snapshot fun(): any opaque data `open_collection` needs to look like this picker
 
+--- What an item stands for, when it is more than a file. Actions for these kinds
+--- are in adapters/sources.lua.
+---@alias embark.ItemKind
+---| "buffer" has `buf`
+---| "commit" `name` is the hash
+---| "branch"
+---| "git_change" a file in `git status`
+---| "diagnostic" `name` is the message
+---| "symbol"
+---| "help" `name` is the tag
+---| "keymap" `name` is the lhs
+---| "match" a line found by grep
+
 ---@class embark.Item
+---@field kind? embark.ItemKind
+---@field name? string see embark.ItemKind; may be missing for "diagnostic" and "symbol"
 ---@field text string
 ---@field path? string absolute path
 ---@field buf? integer

@@ -1,4 +1,6 @@
--- Actions for particular snacks picker sources. `ctx.item.raw` is the snacks item.
+-- Actions for what particular picker sources list: buffers, commits, symbols...
+-- Shared by the picker adapters, which say what an item is with `item.kind` and
+-- `item.name`, and understand the action names passed to `ctx.run`.
 local ui = require("embark.ui")
 local util = require("embark.util")
 
@@ -16,27 +18,19 @@ local function has_codediff()
   return vim.fn.exists(":CodeDiff") == 2
 end
 
----@param sources string[]
-local function from(sources)
+---@param kind embark.ItemKind
+local function of_kind(kind)
   return function(ctx)
-    return vim.tbl_contains(sources, ctx.source)
-  end
-end
-
----@param source_pattern string Lua pattern
----@param field string raw item field the actions need
-local function with_field(source_pattern, field)
-  return function(ctx)
-    return ctx.source and ctx.source:match(source_pattern) and ctx.item.raw[field]
+    return ctx.item.kind == kind
   end
 end
 
 ---@type embark.Provider[]
 return {
   {
-    name = "snacks_buffers",
+    name = "buffer",
     order = 100,
-    match = with_field("^buffers$", "buf"),
+    match = of_kind("buffer"),
     acts = function(add, ctx)
       local buf = ctx.item.buf
       add("K", ctx.multi and "Kill buffers" or "Kill buffer", ctx.run("bufdelete"))
@@ -56,11 +50,11 @@ return {
     end,
   },
   {
-    name = "snacks_git_log",
+    name = "commit",
     order = 100,
-    match = with_field("^git_log", "commit"),
+    match = of_kind("commit"),
     acts = function(add, ctx)
-      local commit, cwd = ctx.item.raw.commit, ctx.picker.cwd
+      local commit, cwd = ctx.item.name, ctx.picker.cwd
       add("Y", "Copy commit hash", function()
         ui.copy(commit)
       end)
@@ -79,17 +73,14 @@ return {
           util.git({ "revert", "--no-edit", commit }, cwd, "Reverted " .. commit)
         end
       end)
-      add("G", "Open commit on GitHub", function()
-        Snacks.gitbrowse({ what = "commit", commit = commit, cwd = cwd })
-      end)
     end,
   },
   {
-    name = "snacks_git_branches",
+    name = "branch",
     order = 100,
-    match = with_field("^git_branches$", "branch"),
+    match = of_kind("branch"),
     acts = function(add, ctx)
-      local branch, cwd = ctx.item.raw.branch, ctx.picker.cwd
+      local branch, cwd = ctx.item.name, ctx.picker.cwd
       add("c", "Checkout branch", ctx.run("git_checkout"))
       add("K", "Delete branch", ctx.run("git_branch_del"))
       add("m", "Merge into current branch", function()
@@ -112,23 +103,25 @@ return {
     end,
   },
   {
-    name = "snacks_git_status",
+    name = "git_change",
     order = 100,
-    match = from({ "git_status" }),
+    match = of_kind("git_change"),
     acts = function(add, ctx)
       add("S", "Stage / unstage", ctx.run("git_stage"))
       add("U", "Restore (discard changes)", ctx.run("git_restore"))
     end,
   },
   {
-    name = "snacks_diagnostics",
+    name = "diagnostic",
     order = 100,
-    match = with_field("^diagnostics", "item"),
+    match = of_kind("diagnostic"),
     acts = function(add, ctx)
       local item = ctx.item
-      add("E", "Copy diagnostic message", function()
-        ui.copy(item.raw.item.message)
-      end)
+      if item.name then
+        add("E", "Copy diagnostic message", function()
+          ui.copy(item.name)
+        end)
+      end
       add(
         "c",
         "Code action at diagnostic",
@@ -140,9 +133,9 @@ return {
     end,
   },
   {
-    name = "snacks_lsp_symbols",
+    name = "symbol",
     order = 100,
-    match = with_field("^lsp_.*symbols", "name"),
+    match = of_kind("symbol"),
     acts = function(add, ctx)
       local item = ctx.item
       add(
@@ -150,7 +143,7 @@ return {
         "Find references",
         ctx.after_close(function()
           util.goto_item(item)
-          Snacks.picker.lsp_references()
+          ui.finder().lsp("references")
         end)
       )
       add(
@@ -161,40 +154,42 @@ return {
           vim.lsp.buf.rename()
         end)
       )
-      add(
-        "I",
-        "Insert symbol name",
-        ctx.after_close(function()
-          util.insert(item.raw.name)
-        end)
-      )
+      if item.name then
+        add(
+          "I",
+          "Insert symbol name",
+          ctx.after_close(function()
+            util.insert(item.name)
+          end)
+        )
+      end
     end,
   },
   {
-    name = "snacks_help",
+    name = "help",
     order = 100,
-    match = with_field("^help$", "tag"),
+    match = of_kind("help"),
     acts = function(add, ctx)
-      local command = ":help " .. ctx.item.raw.tag
+      local command = ":help " .. ctx.item.name
       add("Y", "Copy " .. command, function()
         ui.copy(command)
       end)
     end,
   },
   {
-    name = "snacks_keymaps",
+    name = "keymap",
     order = 100,
-    match = with_field("^keymaps$", "item"),
+    match = of_kind("keymap"),
     acts = function(add, ctx)
       add("Y", "Copy lhs", function()
-        ui.copy(ctx.item.raw.item.lhs)
+        ui.copy(ctx.item.name)
       end)
     end,
   },
   {
-    name = "snacks_grep",
+    name = "match",
     order = 100,
-    match = from({ "grep", "grep_word", "grep_buffers", "lines" }),
+    match = of_kind("match"),
     acts = function(add, ctx)
       add("e", "Export all to quickfix & edit (wgrep)", ctx.run("qflist_all"))
       add("r", "Replace in all results (:cdo)", function()

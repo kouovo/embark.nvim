@@ -22,7 +22,8 @@ function M.collect(picker, items)
     title = from and from.title or ((picker.source or "custom") .. query),
     snapshot = from and from.snapshot or picker.snapshot(),
     items = vim.tbl_map(function(it)
-      return vim.tbl_extend("force", {}, it)
+      -- telescope entries compute their fields in a metatable
+      return setmetatable(vim.tbl_extend("force", {}, it), getmetatable(it))
     end, items),
     time = os.time(),
   }

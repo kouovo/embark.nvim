@@ -11,13 +11,17 @@ Turn a file search into a grep with the same query, then export the results:
 
 ![Acting on a picker item](demo/picker.gif)
 
+Rename across files, like wgrep in Emacs: export grep results to quickfix, edit them there, and `:w` writes every file. Editing the list needs [quicker.nvim](https://github.com/stevearc/quicker.nvim):
+
+![Editing grep results in the quickfix list](demo/wgrep.gif)
+
 Open two selected files side by side:
 
 ![Acting on file explorer entries](demo/files.gif)
 
 </details>
 
-The core draws nothing. Menus, notifications and pickers come from an adapter: [snacks.nvim](https://github.com/folke/snacks.nvim), plain `vim.ui.select` (the default, no dependencies), or your own.
+The core draws nothing. Menus, notifications and pickers come from an adapter: [snacks.nvim](https://github.com/folke/snacks.nvim), [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim), [fzf-lua](https://github.com/ibhagwan/fzf-lua), plain `vim.ui.select` (the default, no dependencies), or your own.
 
 ## Setup
 
@@ -48,7 +52,11 @@ Needs Neovim 0.11+. No keymaps are defined for you. With lazy.nvim:
 | `files(refresh?)` | a mapping in the file explorer, in normal or visual mode |
 | `collections()` | anywhere: reopen a result list saved with `C` in a picker's menu |
 
-In snacks, `act` is a picker action:
+### Acting in a picker
+
+Set `adapter` to your picker and give it a key.
+
+snacks.nvim (`adapter = "snacks"`):
 
 ```lua
 picker = {
@@ -57,13 +65,32 @@ picker = {
 }
 ```
 
+telescope.nvim (`adapter = "telescope"`):
+
+```lua
+local embark = require("embark.adapters.telescope").action
+require("telescope").setup({
+  defaults = { mappings = { i = { ["<C-.>"] = embark }, n = { ["<C-.>"] = embark } } },
+})
+```
+
+fzf-lua (`adapter = "fzf-lua"`). The key is an fzf key name, and fzf has none for `<C-.>`. Acting on all results needs fzf 0.63+:
+
+```lua
+require("fzf-lua").setup({
+  defaults = { actions = { ["alt-."] = require("embark.adapters.fzf-lua").action } },
+})
+```
+
+telescope and fzf-lua show one picker at a time, so their menu is a plain floating window (`adapter = "float"` uses it without a picker). There, only single-key actions run by their key.
+
 ## Options
 
 Everything is optional.
 
 | Option | Meaning |
 | --- | --- |
-| `adapter` | `"vim_select"` (default), `"snacks"`, or an adapter table |
+| `adapter` | `"vim_select"` (default), `"snacks"`, `"telescope"`, `"fzf-lua"`, `"float"`, or an adapter table |
 | `explorer` | `"mini-files"` or an explorer table |
 | `extensions` | list of extensions, such as the ones below |
 | `prompter` | how a menu starts. `"keys"` (default): an action's key runs it, `/` searches by name. `"search"`: type to filter, `<Esc>` for keys. The same choice as Emacs' `embark-prompter`; `vim_select` ignores it |
@@ -115,7 +142,9 @@ An adapter is a table. Any field you leave out falls back to [`adapters/vim_sele
 | `picker` | optional, enables `act()`: `wrap`, `open`, `open_collection` |
 | `extension` | optional: actions that ship with the adapter |
 
-An explorer has `open(dir)` and `session()`. Exact signatures are in [`types.lua`](lua/embark/types.lua); [`adapters/snacks/init.lua`](lua/embark/adapters/snacks/init.lua) and [`adapters/mini-files.lua`](lua/embark/adapters/mini-files.lua) are full examples.
+A picker adapter that sets `kind` and `name` on its items can reuse the actions for buffers, commits, symbols and so on: `extension = { picker = require("embark.adapters.sources") }`.
+
+An explorer has `open(dir)` and `session()`. Exact signatures are in [`types.lua`](lua/embark/types.lua); [`adapters/telescope.lua`](lua/embark/adapters/telescope.lua) and [`adapters/mini-files.lua`](lua/embark/adapters/mini-files.lua) are full examples.
 
 ## Development
 
@@ -123,7 +152,7 @@ An explorer has `open(dir)` and `session()`. Exact signatures are in [`types.lua
 make test
 ```
 
-Adapter tests look for snacks.nvim and mini.files in `~/.local/share/nvim/lazy` (override with `PLUGINS=<dir>`) and are skipped when missing.
+Adapter tests look for snacks.nvim, telescope.nvim (with plenary.nvim), fzf-lua and mini.files in `~/.local/share/nvim/lazy` (override with `PLUGINS=<dir>`) and are skipped when missing.
 
 ## License
 
