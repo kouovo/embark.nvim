@@ -2,6 +2,21 @@
 
 Emacs [embark](https://github.com/oantolin/embark) for Neovim: press one key on the thing under the cursor, a picker item or a file explorer entry, and choose what to do with it.
 
+![Acting on a path and a word under the cursor](demo/point.gif)
+
+<details>
+<summary>In a picker, and in a file explorer</summary>
+
+Turn a file search into a grep with the same query, then export the results:
+
+![Acting on a picker item](demo/picker.gif)
+
+Open two selected files side by side:
+
+![Acting on file explorer entries](demo/files.gif)
+
+</details>
+
 The core draws nothing. Menus, notifications and pickers come from an adapter: [snacks.nvim](https://github.com/folke/snacks.nvim), plain `vim.ui.select` (the default, no dependencies), or your own.
 
 ## Setup
