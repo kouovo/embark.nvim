@@ -30,6 +30,7 @@ end)
 
 test("setup rejects unknown options and malformed entries", function()
   eq(false, (pcall(embark.setup, { adaptor = "snacks" })))
+  eq(false, (pcall(embark.setup, { prompter = "serach" })))
   eq(false, (pcall(embark.setup, { point = { { name = "x" } } })))
 end)
 

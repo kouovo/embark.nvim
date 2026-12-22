@@ -43,6 +43,7 @@
 ---@field explorer? string|embark.Explorer
 ---@field extensions? embark.Extension[]
 ---@field collect? { max: integer } number of collections to keep (default 20)
+---@field prompter? embark.Prompter default "keys"
 
 ---@class embark.SelectionCtx
 ---@field text string
@@ -78,9 +79,13 @@
 ---@field before fun(cancel: boolean) after the menu closed, before the action runs
 ---@field after fun() after the action ran, or on cancel
 
+--- How a menu starts: "keys" runs an action by its key, "search" filters by name.
+---@alias embark.Prompter "keys"|"search"
+
 ---@class embark.MenuRequest
 ---@field prompt string
 ---@field actions embark.Action[]
+---@field prompter embark.Prompter
 ---@field select? function vim.ui.select to use; set by explorers that must track it
 
 ---@class embark.Adapter

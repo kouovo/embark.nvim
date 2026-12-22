@@ -57,7 +57,8 @@ function M.menu(prompt, acts, opts)
     return M.notify("Nothing to act on")
   end
   local done = false
-  config.adapter.menu({ prompt = prompt, actions = acts, select = opts.select }, function(action)
+  local req = { prompt = prompt, actions = acts, prompter = config.prompter, select = opts.select }
+  config.adapter.menu(req, function(action)
     if done then
       return
     end

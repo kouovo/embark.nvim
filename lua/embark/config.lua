@@ -5,9 +5,11 @@ local M = {
   adapter = nil, ---@type embark.Adapter every field except `picker` and `extension` is filled in
   explorer = nil, ---@type embark.Explorer?
   max_collections = 20,
+  prompter = "keys", ---@type embark.Prompter
 }
 
-local OPTIONS = { adapter = true, explorer = true, extensions = true, collect = true }
+local OPTIONS = { adapter = true, explorer = true, extensions = true, collect = true, prompter = true }
+local PROMPTERS = { "keys", "search" }
 
 local function load(adapter)
   if type(adapter) == "string" then
@@ -27,11 +29,15 @@ function M.setup(opts)
   vim.validate("adapter", opts.adapter, { "string", "table" }, true)
   vim.validate("explorer", opts.explorer, { "string", "table" }, true)
   vim.validate("collect", opts.collect, "table", true)
+  vim.validate("prompter", opts.prompter, function(v)
+    return vim.list_contains(PROMPTERS, v)
+  end, true, '"keys" or "search"')
 
   -- whatever an adapter leaves out comes from the reference implementation
   M.adapter = vim.tbl_deep_extend("force", require("embark.adapters.vim_select"), load(opts.adapter) or {})
   M.explorer = load(opts.explorer)
   M.max_collections = opts.collect and opts.collect.max or 20
+  M.prompter = opts.prompter or "keys"
 
   registry.reset()
   registry.extend(require("embark.builtin"))

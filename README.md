@@ -51,6 +51,7 @@ Everything is optional.
 | `adapter` | `"vim_select"` (default), `"snacks"`, or an adapter table |
 | `explorer` | `"mini-files"` or an explorer table |
 | `extensions` | list of extensions, such as the ones below |
+| `prompter` | how a menu starts. `"keys"` (default): an action's key runs it, `/` searches by name. `"search"`: type to filter, `<Esc>` for keys. The same choice as Emacs' `embark-prompter`; `vim_select` ignores it |
 | `collect.max` | how many collections to keep (default 20) |
 | `targets` `selection` `point` `picker` `files` `become` | your own entries, see below |
 
@@ -91,7 +92,7 @@ An adapter is a table. Any field you leave out falls back to [`adapters/vim_sele
 
 | Field | Contract |
 | --- | --- |
-| `menu(req, on_choice)` | show `req.actions`; call `on_choice(action)`, or `on_choice(nil)` on cancel. Never skip the cancel call: it restores the window. Use `req.select` in place of `vim.ui.select` when it is set |
+| `menu(req, on_choice)` | show `req.actions`; call `on_choice(action)`, or `on_choice(nil)` on cancel. Never skip the cancel call: it restores the window. `req.prompter` is the `prompter` option. Use `req.select` in place of `vim.ui.select` when it is set |
 | `select(items, opts, on_choice)` | like `vim.ui.select` |
 | `notify(msg, level)`, `copy(text)`, `confirm(msg)` | `confirm` returns a boolean |
 | `delete_buffer(buf)`, `rename_file(from, to, on_done)` | `on_done(ok)` |

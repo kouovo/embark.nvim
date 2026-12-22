@@ -158,16 +158,27 @@ if use_plugin("snacks.nvim") then
       return menu
         and not menu:is_active()
         and #menu:items() > 0
-        and vim.api.nvim_get_current_win() == menu.input.win.win
+        and vim.tbl_contains({ menu.input.win.win, menu.list.win.win }, vim.api.nvim_get_current_win())
     end)
     return Snacks.picker.get({ source = "select" })[1]
   end
 
-  -- press an action key in the menu's list window (normal mode)
+  -- press an action key in the freshly opened menu
   local function press(key)
-    local menu = open_menu()
-    vim.api.nvim_set_current_win(menu.list.win.win)
+    open_menu()
     vim.api.nvim_feedkeys(key, "mx", false)
+  end
+
+  for prompter, window in pairs({ keys = "list", search = "input" }) do
+    test("snacks: prompter " .. prompter .. " starts in the " .. window, function()
+      embark.setup({ adapter = "snacks", prompter = prompter })
+      require("embark.ui").menu("Prompt", { { key = "a", label = "A", fn = function() end } }, {
+        hooks = { before = function() end, after = function() end },
+      })
+      local menu = open_menu()
+      eq(menu[window].win.win, vim.api.nvim_get_current_win())
+      menu:close()
+    end)
   end
 
   contract("snacks", {
@@ -202,6 +213,55 @@ if use_plugin("snacks.nvim") then
     end)
     eq(nil, picker.closed)
     picker:close()
+  end)
+
+  -- Needs a real input loop: feedkeys() always ends in normal mode.
+  test("snacks: action keys work when the menu opens from insert mode", function()
+    local dir = h.tmpdir({ ["a.txt"] = "", ["b.txt"] = "" })
+    local nvim = vim.fn.jobstart({ vim.v.progpath, "--clean", "--embed", "--headless" }, { rpc = true })
+    local function lua(code, ...)
+      return vim.rpcrequest(nvim, "nvim_exec_lua", code, { ... })
+    end
+    local function wait_for(what, code)
+      h.wait(what, function()
+        return lua(code) == true -- a nil arrives as vim.NIL, which is truthy
+      end)
+    end
+    lua(
+      [[
+      local rtp, dir = ...
+      vim.o.rtp = rtp
+      vim.o.columns, vim.o.lines = 120, 40
+      require("snacks").setup({ picker = {
+        ui_select = true,
+        actions = { embark = function(p, item) require("embark").act(p, item) end },
+        win = { input = { keys = { ["<c-e>"] = { "embark", mode = { "n", "i" } } } } },
+      } })
+      require("embark").setup({ adapter = "snacks", picker = { { name = "t", acts = function(add)
+        add("y", "Test", function() vim.g.ran = true end)
+      end } } })
+      Snacks.picker.files({ cwd = dir })
+    ]],
+      vim.o.rtp,
+      dir
+    )
+    wait_for(
+      "files",
+      [[
+      local p = Snacks.picker.get({ source = "files" })[1]
+      return p and #p:items() == 2 and vim.fn.mode() == "i"]]
+    )
+    vim.rpcrequest(nvim, "nvim_input", "<C-e>")
+    wait_for(
+      "menu",
+      [[
+      local m = Snacks.picker.get({ source = "select" })[1]
+      return m and #m:items() > 0 and vim.api.nvim_get_current_win() == m.list.win.win]]
+    )
+    vim.rpcrequest(nvim, "nvim_input", "y")
+    wait_for("action", "return vim.g.ran")
+    wait_for("insert mode back in the picker", [[return vim.fn.mode() == "i"]])
+    vim.fn.jobstop(nvim)
   end)
 
   test("snacks: become, then collect and remove", function()

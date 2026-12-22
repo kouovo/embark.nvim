@@ -9,9 +9,10 @@ local adapter = {}
 -- action on `g` or `z` would wait for 'timeoutlen'. Disabled in the menu.
 local SHADOWED = { "gg", "zb", "zt", "zz" }
 
---- The menu opens in search (insert mode in the input): type to filter, <CR>
---- runs the highlighted action. <Esc> leaves insert mode, where an action's key
---- runs it at once and `/` goes back to searching; <Esc> again cancels.
+--- With the "keys" prompter the menu opens in the list: an action's key runs it
+--- at once, `/` searches. With "search" it opens in the input (insert mode): type
+--- to filter, <CR> runs the highlighted action. <Esc> in the search leaves insert
+--- mode, where the keys work too and `/` searches again; <Esc> again cancels.
 function adapter.menu(req, on_choice)
   local actions = {
     embark_search = function()
@@ -36,6 +37,12 @@ function adapter.menu(req, on_choice)
       input_keys[a.key] = { name, mode = "n", desc = a.label }
     end
   end
+  local by_key = req.prompter == "keys"
+  if by_key then
+    -- A picker's input calls us from insert mode, which the list would inherit.
+    -- Going back to that input re-enters insert mode by itself.
+    vim.cmd.stopinsert()
+  end
   -- Compat: `snacks` is an extension of vim.ui.select's opts that only Snacks'
   -- own implementation understands; others still show the list without the keys.
   local select = req.select or Snacks.picker.select
@@ -45,7 +52,7 @@ function adapter.menu(req, on_choice)
       return ("%-3s %s"):format(a.key, a.label)
     end,
     snacks = {
-      focus = "input",
+      focus = by_key and "list" or "input",
       actions = actions,
       win = { input = { keys = input_keys }, list = { keys = list_keys } },
     },
