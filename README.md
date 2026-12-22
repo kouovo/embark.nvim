@@ -30,7 +30,6 @@ Needs Neovim 0.11+. No keymaps are defined for you. With lazy.nvim:
 ```lua
 {
   "kouovo/embark.nvim",
-  url = "git@github.com:kouovo/embark.nvim.git",
   lazy = false,
   config = function()
     require("embark").setup({
