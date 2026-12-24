@@ -23,6 +23,8 @@ Open two selected files side by side:
 
 The core draws nothing. Menus, notifications and pickers come from an adapter: [snacks.nvim](https://github.com/folke/snacks.nvim), [telescope.nvim](https://github.com/nvim-telescope/telescope.nvim), [fzf-lua](https://github.com/ibhagwan/fzf-lua), plain `vim.ui.select` (the default, no dependencies), or your own.
 
+Not related to the [Embark color scheme](https://github.com/embark-theme/vim). Its Lua port `sthendev/embark.nvim` also provides `require("embark")`, so the two cannot be installed together.
+
 ## Setup
 
 Needs Neovim 0.11+. No keymaps are defined for you. With lazy.nvim:
